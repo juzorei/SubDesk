@@ -15,7 +15,8 @@ Windows CLI for running apps, scripts and automation in a separate local child s
 
 ## Features
 
-- `status` — child-session state, current session, session count.
+- `status [--json]` — child-session state, current session, session count.
+- `doctor` — check child sessions and `mstsc.exe` availability.
 - `enable` / `disable` — toggle Windows child sessions through WTS APIs.
 - `sessions` — list WTS sessions with protocol and state.
 - `logoff <id> --yes` — log off a session with explicit confirmation.
@@ -39,7 +40,8 @@ cargo build --release
 
 | Command | Purpose |
 | --- | --- |
-| `subdesk status` | Show child-session status |
+| `subdesk status [--json]` | Show child-session status |
+| `subdesk doctor` | Check environment and `mstsc.exe` |
 | `subdesk enable` | Enable child sessions |
 | `subdesk disable` | Disable child sessions |
 | `subdesk sessions` | List local WTS sessions |

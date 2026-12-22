@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 SubDesk contributors
+// SPDX-FileCopyrightText: 2026 juzorei
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! SubDesk: run apps and automation in a separate local Windows child session.
@@ -31,7 +31,13 @@ struct Cli {
 #[derive(Debug, Subcommand, PartialEq, Eq)]
 enum Commands {
     /// Show child-session support, current session id, and session count
-    Status,
+    Status {
+        /// Print machine-readable JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check the environment and report common setup problems
+    Doctor,
     /// Enable Windows child sessions
     Enable,
     /// Disable Windows child sessions
@@ -97,7 +103,8 @@ fn run(cli: Cli) -> Result<()> {
     ensure_supported_platform()?;
 
     match cli.command {
-        Commands::Status => show_status(),
+        Commands::Status { json } => show_status(json),
+        Commands::Doctor => doctor(),
         Commands::Enable => set_child_sessions(true),
         Commands::Disable => set_child_sessions(false),
         Commands::Sessions => show_sessions(),
@@ -120,10 +127,18 @@ fn ensure_supported_platform() -> Result<()> {
     }
 }
 
-fn show_status() -> Result<()> {
+fn show_status(json: bool) -> Result<()> {
     let enabled = wts::child_sessions_enabled()?;
     let current_session = wts::current_session_id()?;
     let session_count = wts::list_sessions()?.len();
+
+    if json {
+        println!(
+            "{{\"child_sessions_enabled\":{},\"current_session\":{},\"session_count\":{}}}",
+            enabled, current_session, session_count
+        );
+        return Ok(());
+    }
 
     println!(
         "Child sessions: {}",
@@ -131,6 +146,43 @@ fn show_status() -> Result<()> {
     );
     println!("Current session: {current_session}");
     println!("Sessions: {session_count}");
+    Ok(())
+}
+
+fn mstsc_path() -> PathBuf {
+    std::env::var_os("SystemRoot")
+        .map(PathBuf::from)
+        .map(|root| root.join("System32").join("mstsc.exe"))
+        .unwrap_or_else(|| PathBuf::from("mstsc.exe"))
+}
+
+fn doctor() -> Result<()> {
+    let enabled = wts::child_sessions_enabled()?;
+    let current_session = wts::current_session_id()?;
+    let sessions = wts::list_sessions()?;
+    let mstsc = mstsc_path();
+    let mstsc_found = mstsc.exists();
+
+    println!("SubDesk doctor");
+    println!("platform: Windows");
+    println!(
+        "child_sessions: {}",
+        if enabled { "enabled" } else { "disabled" }
+    );
+    println!("current_session: {current_session}");
+    println!("sessions: {}", sessions.len());
+    println!(
+        "mstsc: {} ({})",
+        mstsc.display(),
+        if mstsc_found { "found" } else { "missing" }
+    );
+
+    if !enabled {
+        println!("hint: run `subdesk enable` to enable child sessions");
+    }
+    if !mstsc_found {
+        bail!("mstsc.exe was not found; Remote Desktop Connection is required");
+    }
     Ok(())
 }
 
@@ -245,7 +297,15 @@ mod tests {
 
     #[test]
     fn parses_basic_subcommands() {
-        assert_eq!(parse(&["subdesk", "status"]).command, Commands::Status);
+        assert_eq!(
+            parse(&["subdesk", "status"]).command,
+            Commands::Status { json: false }
+        );
+        assert_eq!(
+            parse(&["subdesk", "status", "--json"]).command,
+            Commands::Status { json: true }
+        );
+        assert_eq!(parse(&["subdesk", "doctor"]).command, Commands::Doctor);
         assert_eq!(parse(&["subdesk", "enable"]).command, Commands::Enable);
         assert_eq!(parse(&["subdesk", "disable"]).command, Commands::Disable);
         assert_eq!(parse(&["subdesk", "sessions"]).command, Commands::Sessions);

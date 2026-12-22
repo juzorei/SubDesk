@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 SubDesk contributors
+// SPDX-FileCopyrightText: 2026 juzorei
 // SPDX-License-Identifier: AGPL-3.0-only
 
 //! Generation of localhost `.rdp` profiles and the matching `mstsc.exe` command.
