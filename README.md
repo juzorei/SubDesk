@@ -1,37 +1,76 @@
 # SubDesk
 
+[![CI](https://github.com/juzorei/SubDesk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/juzorei/SubDesk/actions/workflows/ci.yml)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/rust-stable-orange.svg)](https://www.rust-lang.org/)
+
 Windows CLI for running apps, scripts and automation in a separate local child session (RDP session) without taking mouse or keyboard focus from the main desktop.
+
+## Why SubDesk
+
+- Keep automation and scripts off the main desktop.
+- Inspect and manage Windows child sessions from one small CLI.
+- Generate a localhost `.rdp` profile and launch `mstsc.exe`.
+- No installer, service, Electron shell or background agent.
+
+## Features
+
+- `status` — child-session state, current session, session count.
+- `enable` / `disable` — toggle Windows child sessions through WTS APIs.
+- `sessions` — list WTS sessions with protocol and state.
+- `logoff <id> --yes` — log off a session with explicit confirmation.
+- `rdp-file` — generate a `.rdp` profile for `localhost`.
+- `connect` — launch `mstsc.exe`, with `--dry-run`.
+
+## Quick start
+
+```powershell
+git clone https://github.com/juzorei/SubDesk.git
+cd SubDesk
+cargo build --release
+
+.	argetelease\subdesk.exe status
+.	argetelease\subdesk.exe sessions
+.	argetelease\subdesk.exe rdp-file --width 1920 --height 1080 --audio
+.	argetelease\subdesk.exe connect --dry-run
+```
 
 ## Commands
 
-```text
-subdesk status
-subdesk enable
-subdesk disable
-subdesk sessions
-subdesk logoff <session-id> --yes
-subdesk rdp-file [--output PATH] [--width 1920] [--height 1080] [--audio]
-subdesk connect [--rdp-file PATH] [--dry-run]
-```
+| Command | Purpose |
+| --- | --- |
+| `subdesk status` | Show child-session status |
+| `subdesk enable` | Enable child sessions |
+| `subdesk disable` | Disable child sessions |
+| `subdesk sessions` | List local WTS sessions |
+| `subdesk logoff <id> --yes` | Log off a session |
+| `subdesk rdp-file [--output PATH] [--width N] [--height N] [--audio]` | Generate `.rdp` profile |
+| `subdesk connect [--rdp-file PATH] [--dry-run]` | Launch `mstsc.exe` |
 
-## Build
+## How it works
 
-```bash
-cargo build --release
-```
+SubDesk uses the Windows Terminal Services API (`WTSEnableChildSessions`, `WTSEnumerateSessions`, `WTSLogoffSession`, etc.) and starts `mstsc.exe` with a generated `.rdp` file pointing at `localhost`.
 
-## Notes
+## Requirements
 
-- Uses Windows WTS APIs and `mstsc.exe`.
-- Child sessions depend on Windows edition and policy.
-- Not a sandbox.
+- Windows with child sessions supported by the edition and policy.
+- Rust 1.89+ to build.
 - Non-Windows builds compile, but session commands return a Windows-only error.
 
 ## Limitations
 
 - Connects through `mstsc.exe`; direct `ConnectToChildSession` ActiveX mode is not implemented.
+- Child sessions are not a sandbox.
 - No in-session command runner or GUI yet.
+
+## Development
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
 
 ## License
 
-AGPL-3.0-only. See `LICENSE`.
+AGPL-3.0-only. See [`LICENSE`](LICENSE).
