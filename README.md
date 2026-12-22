@@ -29,10 +29,10 @@ git clone https://github.com/juzorei/SubDesk.git
 cd SubDesk
 cargo build --release
 
-.	argetelease\subdesk.exe status
-.	argetelease\subdesk.exe sessions
-.	argetelease\subdesk.exe rdp-file --width 1920 --height 1080 --audio
-.	argetelease\subdesk.exe connect --dry-run
+.\target\release\subdesk.exe status
+.\target\release\subdesk.exe sessions
+.\target\release\subdesk.exe rdp-file --width 1920 --height 1080 --audio
+.\target\release\subdesk.exe connect --dry-run
 ```
 
 ## Commands
