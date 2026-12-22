@@ -1,0 +1,13 @@
+# Build output
+/target/
+**/*.rs.bk
+*.pdb
+
+# Generated RDP profiles
+/subdesk.rdp
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,29 @@
+[package]
+name = "subdesk"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Run apps, scripts, and automation in a separate local Windows child session"
+license = "AGPL-3.0-only"
+authors = ["juzorei"]
+publish = false
+
+[[bin]]
+name = "subdesk"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+clap = { version = "4.5", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+strip = true
+lto = "thin"
