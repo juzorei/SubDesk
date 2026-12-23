@@ -23,12 +23,21 @@ Windows CLI for running apps, scripts and automation in a separate local child s
 - `rdp-file` — generate a `.rdp` profile for `localhost`.
 - `connect` — launch `mstsc.exe`, with `--dry-run`.
 
-## Quick start
+## Installation
+
+Prebuilt Windows archives are attached to [GitHub Releases](https://github.com/juzorei/SubDesk/releases) as `subdesk-vX.Y.Z-x86_64-pc-windows-msvc.zip` together with a `subdesk-vX.Y.Z-SHA256SUMS.txt` checksum file. Extract the archive and place `subdesk.exe` on your `PATH`.
+
+To build from source with a stable Rust toolchain:
 
 ```powershell
 git clone https://github.com/juzorei/SubDesk.git
 cd SubDesk
-cargo build --release
+cargo build --release --locked
+```
+
+## Quick start
+
+```powershell
 
 .\target\release\subdesk.exe status
 .\target\release\subdesk.exe sessions
@@ -69,8 +78,8 @@ SubDesk uses the Windows Terminal Services API (`WTSEnableChildSessions`, `WTSEn
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets -- -D warnings
-cargo test
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
 ```
 
 ## License
