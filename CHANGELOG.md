@@ -3,6 +3,12 @@
 All notable changes to SubDesk are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Publish RDP profiles only after a complete write and avoid overwriting a concurrent default profile.
+- Reject directories before launching the RDP client and distinguish Win32 codes from other HRESULTs.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

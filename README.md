@@ -62,6 +62,8 @@ cargo build --release --locked
 
 SubDesk uses the Windows Terminal Services API (`WTSEnableChildSessions`, `WTSEnumerateSessions`, `WTSLogoffSession`, etc.) and starts `mstsc.exe` with a generated `.rdp` file pointing at `localhost`.
 
+`rdp-file` stages a complete profile in the destination directory before replacing an existing file. `connect` requires a regular file; it only creates a missing default profile and never overwrites one that appeared concurrently. `--dry-run` prints the command without checking or writing the profile.
+
 ## Requirements
 
 - Windows with child sessions supported by the edition and policy.
