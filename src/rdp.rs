@@ -3,9 +3,9 @@
 
 //! Generation of localhost `.rdp` profiles and the matching `mstsc.exe` command.
 
-use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
+use tempfile::NamedTempFile;
 
 pub const DEFAULT_WIDTH: u32 = 1920;
 pub const DEFAULT_HEIGHT: u32 = 1080;
@@ -127,9 +127,26 @@ fn escape_rdp_value(value: &str) -> String {
     escaped
 }
 
-/// Writes a rendered profile to `path`.
+fn staged_profile(path: &Path, profile: &RdpProfile) -> io::Result<NamedTempFile> {
+    let parent = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut file = NamedTempFile::new_in(parent)?;
+    file.write_all(profile.render().as_bytes())?;
+    file.as_file().sync_all()?;
+    Ok(file)
+}
+
+/// Replaces the previous profile only after a complete write.
 pub fn write_profile(path: &Path, profile: &RdpProfile) -> io::Result<()> {
-    fs::write(path, profile.render())
+    staged_profile(path, profile)?.persist(path)?;
+    Ok(())
+}
+
+pub fn create_default_profile(path: &Path) -> io::Result<()> {
+    staged_profile(path, &RdpProfile::default())?.persist_noclobber(path)?;
+    Ok(())
 }
 
 /// Builds the command line displayed by `connect --dry-run`.
@@ -140,9 +157,42 @@ pub fn format_mstsc_command(rdp_file: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+
+    #[test]
+    fn auto_creation_cannot_replace_a_profile_created_in_parallel() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("subdesk.rdp");
+        create_default_profile(&path).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            RdpProfile::default().render()
+        );
+        let custom = RdpProfile::new(1024, 768, true).unwrap();
+        write_profile(&path, &custom).unwrap();
+        assert_eq!(
+            create_default_profile(&path).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), custom.render());
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+    }
 
     fn lines(content: &str) -> Vec<&str> {
         content.lines().collect()
+    }
+
+    #[test]
+    fn replacing_a_profile_does_not_truncate_the_previous_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("session.rdp");
+        let previous = dir.path().join("previous.rdp");
+        fs::write(&path, b"previous profile").unwrap();
+        fs::hard_link(&path, &previous).unwrap();
+        let profile = RdpProfile::default();
+        write_profile(&path, &profile).unwrap();
+        assert_eq!(fs::read_to_string(path).unwrap(), profile.render());
+        assert_eq!(fs::read(previous).unwrap(), b"previous profile");
     }
 
     #[test]

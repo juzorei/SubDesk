@@ -239,26 +239,36 @@ fn connect(rdp_file: Option<&Path>, dry_run: bool) -> Result<()> {
         return Ok(());
     }
 
-    if rdp_file.is_none() {
-        if !profile_path.exists() {
-            let profile = rdp::RdpProfile::default();
-            rdp::write_profile(&profile_path, &profile).with_context(|| {
-                format!(
-                    "failed to write default RDP file '{}'",
-                    profile_path.display()
-                )
-            })?;
-            println!("Generated default RDP file: {}", profile_path.display());
+    prepare_profile(&profile_path, rdp_file.is_none())?;
+    launch_mstsc(&profile_path)
+}
+
+fn prepare_profile(profile_path: &Path, auto_create: bool) -> Result<()> {
+    match profile_path.metadata() {
+        Ok(metadata) if metadata.is_file() => return Ok(()),
+        Ok(_) => bail!("RDP path '{}' is not a file", profile_path.display()),
+        Err(err) if err.kind() == ErrorKind::NotFound => {}
+        Err(err) => {
+            return Err(err).with_context(|| {
+                format!("failed to inspect RDP file '{}'", profile_path.display())
+            });
         }
-    } else if !profile_path.exists() {
+    }
+    if !auto_create {
         bail!(
             "RDP file '{}' does not exist; create it first with `subdesk rdp-file --output \"{}\"`",
             profile_path.display(),
             profile_path.display()
         );
     }
-
-    launch_mstsc(&profile_path)
+    rdp::create_default_profile(profile_path).with_context(|| {
+        format!(
+            "failed to create default RDP file '{}'",
+            profile_path.display()
+        )
+    })?;
+    println!("Generated default RDP file: {}", profile_path.display());
+    Ok(())
 }
 
 fn launch_mstsc(profile_path: &Path) -> Result<()> {
@@ -420,6 +430,17 @@ mod tests {
 
         assert!(result.is_ok());
         assert!(!missing.exists());
+    }
+
+    #[test]
+    fn a_directory_is_never_a_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(DEFAULT_RDP_FILE);
+        std::fs::create_dir(&path).unwrap();
+        for auto_create in [false, true] {
+            assert!(prepare_profile(&path, auto_create).is_err());
+        }
+        assert!(connect(Some(&path), true).is_ok());
     }
 
     #[test]

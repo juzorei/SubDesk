@@ -20,10 +20,19 @@ pub struct WtsError {
 impl WtsError {
     #[cfg(windows)]
     fn from_windows(operation: &'static str, error: &windows::core::Error) -> Self {
+        let code = windows::Win32::Foundation::WIN32_ERROR::from_error(error).map(|code| code.0);
+        let message = match code {
+            Some(_) => error.message(),
+            None => format!(
+                "HRESULT 0x{:08X}: {}",
+                error.code().0 as u32,
+                error.message()
+            ),
+        };
         Self {
             operation,
-            code: Some(error.code().0 as u32),
-            message: error.message(),
+            code,
+            message,
         }
     }
 
@@ -470,6 +479,24 @@ mod tests {
             state,
             protocol,
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn distinguishes_win32_from_native_hresult_codes() {
+        use windows::core::{Error, HRESULT};
+        let denied = Error::from_hresult(HRESULT(0x80070005u32 as i32));
+        let other = Error::from_hresult(HRESULT(0x80004005u32 as i32));
+        assert!(
+            WtsError::from_windows("test", &denied)
+                .to_string()
+                .contains("Windows error 5)")
+        );
+        assert!(
+            WtsError::from_windows("test", &other)
+                .to_string()
+                .contains("HRESULT 0x80004005")
+        );
     }
 
     #[test]
