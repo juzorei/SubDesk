@@ -157,31 +157,67 @@ fn mstsc_path() -> PathBuf {
 }
 
 fn doctor() -> Result<()> {
-    let enabled = wts::child_sessions_enabled()?;
-    let current_session = wts::current_session_id()?;
-    let sessions = wts::list_sessions()?;
-    let mstsc = mstsc_path();
-    let mstsc_found = mstsc.exists();
+    write_doctor(
+        std::io::stdout().lock(),
+        wts::child_sessions_enabled().map_err(Into::into),
+        wts::current_session_id().map_err(Into::into),
+        wts::list_sessions()
+            .map(|sessions| sessions.len())
+            .map_err(Into::into),
+        &mstsc_path(),
+    )
+}
 
-    println!("SubDesk doctor");
-    println!("platform: Windows");
-    println!(
-        "child_sessions: {}",
-        if enabled { "enabled" } else { "disabled" }
-    );
-    println!("current_session: {current_session}");
-    println!("sessions: {}", sessions.len());
-    println!(
+fn write_doctor(
+    mut out: impl std::io::Write,
+    enabled: Result<bool>,
+    current_session: Result<u32>,
+    session_count: Result<usize>,
+    mstsc: &Path,
+) -> Result<()> {
+    writeln!(out, "SubDesk doctor")?;
+    writeln!(out, "platform: Windows")?;
+    let disabled = matches!(enabled, Ok(false));
+    let mut failed = false;
+    for (label, result) in [
+        (
+            "child_sessions",
+            enabled.map(|v| if v { "enabled" } else { "disabled" }.to_string()),
+        ),
+        ("current_session", current_session.map(|id| id.to_string())),
+        ("sessions", session_count.map(|n| n.to_string())),
+    ] {
+        match result {
+            Ok(value) => writeln!(out, "{label}: {value}")?,
+            Err(err) => {
+                failed = true;
+                writeln!(out, "{label}: error: {err:#}")?;
+            }
+        }
+    }
+    let client_error = match mstsc.metadata() {
+        Ok(meta) if meta.is_file() => None,
+        Ok(_) => Some("not a file".to_owned()),
+        Err(err) if err.kind() == ErrorKind::NotFound => Some("missing".to_owned()),
+        Err(err) => Some(format!("error: {err}")),
+    };
+    writeln!(
+        out,
         "mstsc: {} ({})",
         mstsc.display(),
-        if mstsc_found { "found" } else { "missing" }
-    );
-
-    if !enabled {
-        println!("hint: run `subdesk enable` to enable child sessions");
+        client_error.as_deref().unwrap_or("found")
+    )?;
+    if disabled {
+        writeln!(out, "hint: run `subdesk enable` to enable child sessions")?;
     }
-    if !mstsc_found {
-        bail!("mstsc.exe was not found; Remote Desktop Connection is required");
+    if client_error.is_some() {
+        writeln!(
+            out,
+            "hint: check the Remote Desktop Connection installation (mstsc.exe)"
+        )?;
+    }
+    if failed || client_error.is_some() {
+        bail!("one or more SubDesk checks failed");
     }
     Ok(())
 }
@@ -319,6 +355,44 @@ mod tests {
         assert_eq!(parse(&["subdesk", "enable"]).command, Commands::Enable);
         assert_eq!(parse(&["subdesk", "disable"]).command, Commands::Disable);
         assert_eq!(parse(&["subdesk", "sessions"]).command, Commands::Sessions);
+    }
+
+    #[test]
+    fn doctor_reports_independent_failures_and_the_remaining_results() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut out = Vec::new();
+        let result = write_doctor(
+            &mut out,
+            Err(anyhow::anyhow!("WTS unavailable")),
+            Ok(91),
+            Err(anyhow::anyhow!("enumeration failed")),
+            dir.path(),
+        );
+        assert!(result.is_err());
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("WTS unavailable"));
+        assert!(text.contains("current_session: 91"));
+        assert!(text.contains("enumeration failed"));
+        assert!(text.contains("not a file"));
+        assert!(!text.contains("subdesk enable"));
+    }
+
+    #[test]
+    fn doctor_requires_a_regular_client_but_disabled_sessions_are_a_hint() {
+        let dir = tempfile::tempdir().unwrap();
+        let client = dir.path().join("mstsc.exe");
+        for present in [false, true] {
+            if present {
+                std::fs::write(&client, []).unwrap();
+            }
+            let mut out = Vec::new();
+            let result = write_doctor(&mut out, Ok(false), Ok(2), Ok(4), &client);
+            assert_eq!(result.is_ok(), present);
+            let text = String::from_utf8(out).unwrap();
+            assert!(text.contains("sessions: 4"));
+            assert!(text.contains("subdesk enable"));
+            assert!(text.contains(if present { "(found)" } else { "(missing)" }));
+        }
     }
 
     #[test]

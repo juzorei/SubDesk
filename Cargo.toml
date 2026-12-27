@@ -16,6 +16,7 @@ path = "src/main.rs"
 anyhow = "1.0"
 clap = { version = "4.5", features = ["derive"] }
 tempfile = "3"
+unicode-width = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = [

@@ -7,7 +7,8 @@
 //! On other targets the same public API is provided as stubs that return a
 //! clear runtime error, so the project still compiles and most tests still run.
 
-use std::fmt::{self, Write as _};
+use std::fmt;
+use unicode_width::UnicodeWidthStr;
 
 /// Error returned by a WTS operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -201,13 +202,10 @@ pub fn format_sessions_table(sessions: &[SessionInfo]) -> String {
         })
         .collect();
 
-    let mut widths = [0usize; COLUMN_COUNT];
-    for (index, header) in HEADERS.iter().enumerate() {
-        widths[index] = header.chars().count();
-    }
+    let mut widths = HEADERS.map(UnicodeWidthStr::width);
     for row in &rows {
         for (index, cell) in row.iter().enumerate() {
-            widths[index] = widths[index].max(cell.chars().count());
+            widths[index] = widths[index].max(cell.width());
         }
     }
 
@@ -234,10 +232,9 @@ fn format_row(cells: &[String; 5], widths: &[usize; 5]) -> String {
         if index > 0 {
             line.push_str("  ");
         }
-        if index + 1 == cells.len() {
-            line.push_str(cell);
-        } else {
-            let _ = write!(line, "{:<width$}", cell, width = widths[index]);
+        line.push_str(cell);
+        if index + 1 < cells.len() {
+            line.extend(std::iter::repeat_n(' ', widths[index] - cell.width()));
         }
     }
     line
@@ -553,6 +550,22 @@ ID  STATION     USERNAME  STATE   PROTOCOL
 2   RDP-Tcp#12  -         Listen  -";
 
         assert_eq!(format_sessions_table(&sessions), expected);
+    }
+
+    #[test]
+    fn table_uses_terminal_columns_for_wide_and_combining_text() {
+        let sessions = [
+            session(1, "開発環境", "Ирина", SessionState::Active, None),
+            session(2, "Desk", "Cafe\u{301}", SessionState::Active, None),
+            session(3, "Office", "東京利用者", SessionState::Active, None),
+        ];
+        assert_eq!(
+            format_sessions_table(&sessions),
+            "ID  STATION   USERNAME    STATE   PROTOCOL\n\
+             1   開発環境  Ирина       Active  -\n\
+             2   Desk      Cafe\u{301}        Active  -\n\
+             3   Office    東京利用者  Active  -"
+        );
     }
 
     #[test]
