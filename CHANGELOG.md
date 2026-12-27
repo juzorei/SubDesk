@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Report all `doctor` checks on partial failure and reject a directory in place of `mstsc.exe`.
+- Align session columns by display width for wide characters and combining marks.
 - Publish RDP profiles only after a complete write and avoid overwriting a concurrent default profile.
 - Reject directories before launching the RDP client and distinguish Win32 codes from other HRESULTs.
 

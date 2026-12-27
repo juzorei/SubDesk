@@ -1,4 +1,4 @@
-# SubDesk
+# <img src="assets/orbit.svg" width="34" height="34" alt="" align="absmiddle"> SubDesk
 
 [![CI](https://github.com/juzorei/SubDesk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/juzorei/SubDesk/actions/workflows/ci.yml)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
@@ -61,6 +61,8 @@ cargo build --release --locked
 ## How it works
 
 SubDesk uses the Windows Terminal Services API (`WTSEnableChildSessions`, `WTSEnumerateSessions`, `WTSLogoffSession`, etc.) and starts `mstsc.exe` with a generated `.rdp` file pointing at `localhost`.
+
+`doctor` reports all checks even if one Windows query fails. A failed query or a missing or non-file `mstsc.exe` gives a nonzero exit code. Disabled child sessions alone produce a hint; the command does not change any settings. `sessions` aligns names by terminal display width.
 
 `rdp-file` stages a complete profile in the destination directory before replacing an existing file. `connect` requires a regular file; it only creates a missing default profile and never overwrites one that appeared concurrently. `--dry-run` prints the command without checking or writing the profile.
 

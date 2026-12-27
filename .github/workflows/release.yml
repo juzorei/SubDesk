@@ -42,6 +42,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/subdesk.exe" "dist/$name/"
           Copy-Item README.md, LICENSE, CHANGELOG.md "dist/$name/"
+          New-Item -ItemType Directory -Force -Path "dist/$name/assets" | Out-Null
+          Copy-Item assets/orbit.svg "dist/$name/assets"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip" -Force
 
       - name: Generate checksum
